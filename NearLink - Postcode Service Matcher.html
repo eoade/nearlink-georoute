@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NearLink — Postcode-Powered Service Marketplace</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar and subtle micro-animations */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f8fafc; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        @keyframes pulseRing {
+            0% { transform: scale(0.8); opacity: 0.75; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+        .radar-ping {
+            transform-origin: center;
+            animation: pulseRing 2.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        input[type="range"] {
+            accent-color: #4f46e5;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-brand-100 selection:text-brand-900 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchRole('client')">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-brand-700 flex items-center justify-center text-white shadow-sm shadow-brand-600/20">
+                    <i data-lucide="radar" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <span class="font-bold text-lg tracking-tight text-slate-900">Near<span class="text-brand-600">Link</span></span>
+                    <span class="hidden sm:inline-block ml-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">NIPOST Digital Postcode · All Services</span>
+                </div>
+            </div>
+
+            <!-- Dual-Role Switcher -->
+            <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70" aria-label="Role Switcher">
+                <button id="tab-client" onclick="switchRole('client')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-brand-600 shadow-sm">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    <span>Find a Service <span class="hidden md:inline text-xs font-normal text-slate-400">(Client)</span></span>
+                </button>
+                <button id="tab-provider" onclick="switchRole('provider')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all">
+                    <i data-lucide="wrench" class="w-4 h-4"></i>
+                    <span>Offer a Service <span class="hidden md:inline text-xs font-normal text-slate-400">(Provider)</span></span>
+                </button>
+            </nav>
+
+            <!-- Right Actions: Unit Toggle & Requests Drawer Trigger -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="unit-toggle" onclick="toggleUnit()" title="Switch Distance Unit" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200 transition">
+                    <span id="unit-label">KM</span>
+                </button>
+
+                <button onclick="toggleRequestsDrawer(true)" class="relative flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white transition shadow-sm">
+                    <i data-lucide="inbox" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Connections</span>
+                    <span id="requests-badge" class="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-brand-900 bg-brand-100 rounded-full">1</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Application Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- ==================== VIEW 1: CLIENT (FIND & MAP) ==================== -->
+        <section id="view-client" class="space-y-6">
+            
+            <!-- Search & Postcode Control Hero Card -->
+            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6">
+                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+                    
+                    <!-- Postcode Input Box -->
+                    <div class="flex-1 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label for="postcode-input" class="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-brand-600"></i>
+                                Your 11-Char NIPOST Digital Postcode (postcode.gov.ng)
+                            </label>
+                            <span id="resolved-location-tag" class="text-xs font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md">
+                                Ile-Ife, Osun State (7.4905° N, 4.5521° E)
+                            </span>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <div class="relative flex-1">
+                                <input id="postcode-input" type="text" value="OS 04 B12 IF 07" placeholder="SS LL DDD AA BB (e.g. OS 04 B12 IF 07, FC 02 A09 DB 09)..." 
+                                    onkeydown="if(event.key==='Enter') applyPostcodeSearch()"
+                                    class="w-full pl-4 pr-24 py-3 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 font-mono text-sm font-semibold uppercase tracking-wide transition outline-none">
+                                <button onclick="useDetectedDemoLocation()" title="Cycle Nigerian Agro Hub GPS" class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1.5 text-xs font-medium text-brand-600 hover:bg-brand-50 rounded-lg transition flex items-center gap-1">
+                                    <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                                    <span>Hub GPS</span>
+                                </button>
+                            </div>
+                            <button onclick="applyPostcodeSearch()" class="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-brand-600/20 transition flex items-center justify-center gap-2">
+                                <i data-lucide="navigation" class="w-4 h-4"></i>
+                                <span>Map Nearest</span>
+                            </button>
+                        </div>
+
+                        <!-- Live NIPOST 11-Character Digital Postcode Segment Breakdown -->
+                        <div id="postcode-segment-breakdown" class="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px] font-mono">
+                            <!-- Dynamically rendered segment pills: State | LGA | District | Area | Building -->
+                        </div>
+
+                        <!-- Quick-Select Sample Nigerian Digital Postcodes -->
+                        <div class="pt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                            <span class="text-slate-400 font-medium mr-1">Nigerian Hubs:</span>
+                            <button onclick="selectPresetPostcode('OS 04 B12 IF 07')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 font-mono transition border border-slate-200/70">OS 04 B12 IF 07 · Ile-Ife</button>
+                            <button onclick="selectPresetPostcode('OY 08 C04 IB 14')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 font-mono transition border border-slate-200/70">OY 08 C04 IB 14 · Ibadan</button>
+                            <button onclick="selectPresetPostcode('FC 02 A09 DB 09')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 font-mono transition border border-slate-200/70">FC 02 A09 DB 09 · Abuja</button>
+                            <button onclick="selectPresetPostcode('KD 03 D11 ZR 22')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 font-mono transition border border-slate-200/70">KD 03 D11 ZR 22 · Zaria</button>
+                            <button onclick="selectPresetPostcode('BN 05 E02 MK 18')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 font-mono transition border border-slate-200/70">BN 05 E02 MK 18 · Makurdi</button>
+                            <button onclick="selectPresetPostcode('LA 12 K23 IV 95')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 font-mono transition border border-slate-200/70">LA 12 K23 IV 95 · Lagos</button>
+                            <button onclick="selectPresetPostcode('RV 06 G15 PH 11')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 font-mono transition border border-slate-200/70">RV 06 G15 PH 11 · Port Harcourt</button>
+                        </div>
+                    </div>
+
+                    <!-- Radius Slider Control -->
+                    <div class="w-full lg:w-72 bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold text-slate-600 flex items-center gap-1.5">
+                                <i data-lucide="circle-dot" class="w-3.5 h-3.5 text-brand-600"></i>
+                                Service Search Radius
+                            </span>
+                            <span id="radius-value-display" class="font-mono font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-200/60">35 km</span>
+                        </div>
+                        <input id="radius-slider" type="range" min="5" max="100" value="35" oninput="updateRadius(this.value)" class="w-full h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-400">
+                            <span>5 km (Local)</span>
+                            <span>50 km</span>
+                            <span>100 km (Regional)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sector Tabs & Keyword Filter Bar -->
+                <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70 self-start" id="sector-tabs">
+                        <button onclick="selectSector('All')" data-sector="All" class="sector-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-xs">
+                            All Sectors
+                        </button>
+                        <button onclick="selectSector('Home, Energy & Artisans')" data-sector="Home, Energy & Artisans" class="sector-tab px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+                            <span>Home, Energy & Artisans</span>
+                        </button>
+                        <button onclick="selectSector('Agriculture & Farm')" data-sector="Agriculture & Farm" class="sector-tab px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+                            <i data-lucide="sprout" class="w-3.5 h-3.5 text-emerald-600"></i>
+                            <span>Agriculture & Farm</span>
+                        </button>
+                    </div>
+
+                    <!-- Instant Keyword Search Input -->
+                    <div class="relative w-full sm:w-72">
+                        <i data-lucide="filter" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input id="keyword-search-input" type="text" oninput="updateKeywordSearch(this.value)" placeholder="Search plumber, solar, tractor, CCTV..." class="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-xs outline-none transition">
+                        <button id="clear-keyword-btn" onclick="clearKeywordSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Category Filter Pills -->
+                <div class="mt-3 flex items-center gap-2 overflow-x-auto pb-1" id="category-filters">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Main Split Workspace: Interactive Radar Map (Left/Top) + Sorted Provider Results (Right/Bottom) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- Interactive Proximity Radar & Map Visualizer (5 Cols on Desktop) -->
+                <div class="lg:col-span-5 lg:sticky lg:top-24 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <div>
+                            <h2 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Live Service Proximity Radar
+                            </h2>
+                            <p class="text-xs text-slate-500">Haversine bearing & distance from client postcode</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-[11px] font-mono text-slate-500 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60">
+                            <span id="radar-count-label">0 in range</span>
+                        </div>
+                    </div>
+
+                    <!-- SVG Radar Canvas -->
+                    <div class="relative bg-slate-950 aspect-square w-full flex items-center justify-center p-3 select-none overflow-hidden">
+                        <!-- Subtle Coordinate Grid Background -->
+                        <div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(#6366f1 1px, transparent 1px); background-size: 20px 20px;"></div>
+                        
+                        <svg id="proximity-radar-svg" viewBox="0 0 400 400" class="w-full h-full max-w-[420px] max-h-[420px] overflow-visible">
+                            <!-- Dynamic Radar Rings, Crosshairs, and Provider Pins rendered by JS -->
+                        </svg>
+
+                        <!-- Compass Cardinal Labels -->
+                        <span class="absolute top-2.5 left-1/2 -translate-x-1/2 text-[10px] font-mono font-bold text-slate-500">N</span>
+                        <span class="absolute bottom-2.5 left-1/2 -translate-x-1/2 text-[10px] font-mono font-bold text-slate-500">S</span>
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-slate-500">W</span>
+                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-slate-500">E</span>
+
+                        <!-- Interactive Pin Tooltip Overlay -->
+                        <div id="radar-tooltip" class="hidden absolute bottom-3 left-3 right-3 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 text-white p-3 rounded-xl shadow-xl transition-all">
+                            <!-- Populated on hover/click -->
+                        </div>
+                    </div>
+
+                    <!-- Map Legend -->
+                    <div class="px-5 py-3 bg-slate-50 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                        <div class="flex items-center gap-3">
+                            <span class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-brand-500 ring-4 ring-brand-500/20"></span>
+                                Client (<span id="legend-client-pc" class="font-mono font-semibold text-[11px]">OS 04 B12 IF 07</span>)
+                            </span>
+                            <span class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                                Nearest Provider
+                            </span>
+                            <span class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                                In Radius
+                            </span>
+                        </div>
+                        <span class="text-[11px] text-slate-400">Click pin</span>
+                    </div>
+                </div>
+
+                <!-- Nearest Service Providers Feed (7 Cols on Desktop) -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">
+                                Nearest Service Providers
+                                <span id="results-count" class="ml-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/70">0</span>
+                            </h2>
+                            <p class="text-xs text-slate-500">Sorted automatically by shortest distance from client postcode <span id="subtitle-postcode" class="font-mono font-semibold text-slate-700">OS 04 B12 IF 07</span></p>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <label for="sort-select" class="text-xs text-slate-500">Sort:</label>
+                            <select id="sort-select" onchange="renderMarketplace()" class="text-xs font-medium bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:ring-2 focus:ring-brand-500 outline-none">
+                                <option value="distance">Nearest First (Default)</option>
+                                <option value="rating">Highest Rated</option>
+                                <option value="rate_asc">Lowest Service Rate</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Provider Cards Container -->
+                    <div id="providers-list" class="space-y-3.5">
+                        <!-- Dynamically rendered cards -->
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 2: SERVICE PROVIDER REGISTRATION ==================== -->
+        <section id="view-provider" class="hidden max-w-3xl mx-auto">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-gradient-to-r from-slate-900 via-brand-900 to-slate-900 px-6 py-7 text-white">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-emerald-200 text-xs font-medium mb-3">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        NIPOST Digital Postcode Indexing (postcode.gov.ng)
+                    </div>
+                    <h1 class="text-2xl font-bold tracking-tight">Register as a Service Provider</h1>
+                    <p class="text-slate-300 text-sm mt-1">List your technical, domestic, artisan, or agricultural service with your 11-character NIPOST Digital Postcode. Clients searching nearby will immediately see you plotted on their proximity radar.</p>
+                </div>
+
+                <form id="provider-form" onsubmit="handleProviderSubmit(event)" class="p-6 sm:p-8 space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div class="space-y-1.5">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Provider / Business Name *</label>
+                            <input type="text" id="prov-name" required placeholder="e.g., Ife Solar & Inverter Solutions" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm outline-none">
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Service Category *</label>
+                            <select id="prov-category" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm bg-white outline-none">
+                                <optgroup label="Home, Energy & Artisan Services">
+                                    <option value="Plumbing & Borehole Services">Plumbing & Borehole Services</option>
+                                    <option value="Electrical & Rewiring">Electrical & Rewiring</option>
+                                    <option value="Solar & Inverter Installers">Solar & Inverter Installers</option>
+                                    <option value="Generator & Power Mechanics">Generator & Power Mechanics</option>
+                                    <option value="AC & Refrigeration Technicians">AC & Refrigeration Technicians</option>
+                                    <option value="CCTV, Security & Gates">CCTV, Security & Gates</option>
+                                    <option value="Carpentry, POP & Painting">Carpentry, POP & Painting</option>
+                                    <option value="Cleaning, Fumigation & Tailoring">Cleaning, Fumigation & Tailoring</option>
+                                </optgroup>
+                                <optgroup label="Agricultural Services">
+                                    <option value="Mechanization & Tractors">Mechanization & Tractors</option>
+                                    <option value="Agronomy & Soil">Agronomy & Soil</option>
+                                    <option value="Irrigation & Water">Irrigation & Water</option>
+                                    <option value="Veterinary & Livestock">Veterinary & Livestock</option>
+                                    <option value="Drone Spraying & Pest">Drone Spraying & Pest</option>
+                                    <option value="Agro-Logistics & Cold Chain">Agro-Logistics & Cold Chain</option>
+                                    <option value="Seedlings & Processing">Seedlings & Processing</option>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">11-Char NIPOST Digital Postcode *</label>
+                            <div class="relative">
+                                <input type="text" id="prov-postcode" required placeholder="SS LL DDD AA BB (e.g. OS 04 C08 IF 12)" oninput="previewProviderPostcode(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 font-mono text-sm uppercase outline-none">
+                            </div>
+                            <p id="prov-postcode-preview" class="text-[11px] font-mono text-slate-500">Format: State (2) · LGA (2) · District (3) · Area (2) · Building (2)</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Rate (₦ NGN) *</label>
+                                <input type="number" id="prov-rate" required min="1000" step="500" value="15000" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm font-mono outline-none">
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Billing Unit *</label>
+                                <select id="prov-unit" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm bg-white outline-none">
+                                    <option value="/visit">/visit</option>
+                                    <option value="/job">/job</option>
+                                    <option value="/point">/point</option>
+                                    <option value="/kVA">/kVA</option>
+                                    <option value="/hectare">/hectare</option>
+                                    <option value="/trip">/trip</option>
+                                    <option value="/sample">/sample</option>
+                                    <option value="/day">/day</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Skills, Tools & Specialties (comma-separated) *</label>
+                        <input type="text" id="prov-skills" required placeholder="e.g., GeePee Tank Setup, Borehole Submersible Pump, PPR Leak Repair" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm outline-none">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Service Scope & Field Experience *</label>
+                        <textarea id="prov-bio" rows="3" required placeholder="Describe your certifications, tools/equipment, warranty, and response time across nearby neighbourhoods..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm outline-none"></textarea>
+                    </div>
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Billing Unit *</label>
+                                <select id="prov-unit" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm bg-white outline-none">
+                                    <option value="/hectare">/hectare</option>
+                                    <option value="/visit">/visit</option>
+                                    <option value="/trip">/trip</option>
+                                    <option value="/sample">/sample</option>
+                                    <option value="/day">/day</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Equipment, Crops & Specialties (comma-separated) *</label>
+                        <input type="text" id="prov-skills" required placeholder="e.g., 75HP 4WD Tractor, Disc Ploughing, Cassava & Maize Ridging" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm outline-none">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Service Capacity & Field Experience *</label>
+                        <textarea id="prov-bio" rows="3" required placeholder="Describe your machinery, laboratory certification, farm-gate coverage, and mobilization lead time..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm outline-none"></textarea>
+                    </div>
+
+                    <div class="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-100">
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                            <span>Automatically parsed via NIPOST Digital Postcode & matched to nearby clients.</span>
+                        </div>
+                        <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm shadow-brand-600/20 transition flex items-center justify-center gap-2">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            <span>Publish & View on Radar</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== BOOKING / CONNECT MODAL ==================== -->
+    <div id="booking-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-sm" id="modal-provider-initials">OA</div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm" id="modal-provider-name">Connect with Provider</h3>
+                        <p class="text-[11px] text-slate-500 font-mono" id="modal-provider-distance">1.4 km away · OS 04 B12 IF 07</p>
+                    </div>
+                </div>
+                <button onclick="closeBookingModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitBookingRequest(event)" class="p-6 space-y-4">
+                <input type="hidden" id="modal-provider-id">
+
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-1 text-[11px] font-mono">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Client Location Postcode:</span>
+                        <span id="modal-client-postcode" class="font-bold text-slate-800">OS 04 B12 IF 07</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Provider Base Postcode:</span>
+                        <span id="modal-provider-postcode" class="font-bold text-brand-700">OS 04 C18 IF 11</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-xs font-semibold text-slate-600">Preferred Service Date</label>
+                        <input type="date" id="booking-date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-xs font-semibold text-slate-600">Job Size / Scope</label>
+                        <input type="text" id="booking-scope" required value="1 Standard Visit" placeholder="e.g., 3-Bedroom Flat / 5kVA Solar / 5 Hectares" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-xs font-semibold text-slate-600">Urgency Window</label>
+                    <select id="booking-urgency" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        <option value="Scheduled Visit (Within 48h)">Scheduled Visit (Within 48h)</option>
+                        <option value="Same-Day Priority Dispatch">Same-Day Priority Dispatch</option>
+                        <option value="Emergency Fault / Outage / Burst Pipe">Emergency Fault / Outage / Burst Pipe</option>
+                    </select>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-xs font-semibold text-slate-600">Fault Details, Site & Landmark Notes</label>
+                    <textarea id="booking-message" rows="3" required placeholder="Describe the fault, installation requirements, property type, or nearest landmark..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none"></textarea>
+                </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Provider Base Postcode:</span>
+                        <span id="modal-provider-postcode" class="font-bold text-brand-700">OS 04 C18 IF 11</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-xs font-semibold text-slate-600">Preferred Mobilization Date</label>
+                        <input type="date" id="booking-date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-xs font-semibold text-slate-600">Farm Size / Scope</label>
+                        <input type="text" id="booking-scope" required value="5 Hectares" placeholder="e.g., 5 Hectares / 200 Birds" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-xs font-semibold text-slate-600">Urgency Window</label>
+                    <select id="booking-urgency" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        <option value="Seasonal Schedule (Within 72h)">Seasonal Schedule (Within 72h)</option>
+                        <option value="Priority Field Dispatch (Same Day)">Priority Field Dispatch (Same Day)</option>
+                        <option value="Emergency Outbreak / Breakdown">Emergency Outbreak / Breakdown</option>
+                    </select>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-xs font-semibold text-slate-600">Crop / Livestock & Access Notes</label>
+                    <textarea id="booking-message" rows="3" required placeholder="Describe crop type, terrain/road access to farm gate, or specific equipment needed..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none"></textarea>
+                </div>
+
+                <div class="bg-emerald-50/80 border border-emerald-200/70 rounded-xl p-3 flex items-center justify-between text-xs">
+                    <span class="text-slate-700 font-medium">Provider Rate & Transit:</span>
+                    <span id="modal-rate-summary" class="font-mono font-bold text-emerald-800">₦35,000/hectare · ~14 mins ETA</span>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeBookingModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition flex items-center gap-1.5">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        <span>Send Service Request</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MY CONNECTIONS / REQUESTS DRAWER ==================== -->
+    <div id="requests-drawer" class="hidden fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs">
+        <div class="bg-white w-full max-w-md h-full shadow-2xl border-l border-slate-200 flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 class="font-bold text-slate-900 text-base">Client Connections & Dispatches</h3>
+                    <p class="text-xs text-slate-500">Live status of matched service providers</p>
+                </div>
+                <button onclick="toggleRequestsDrawer(false)" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="requests-list" class="flex-1 overflow-y-auto p-5 space-y-3.5">
+                <!-- Populated by JS -->
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50 text-xs text-slate-500 flex items-center justify-between">
+                <span>Indexed via NIPOST Digital Postcode</span>
+                <button onclick="toggleRequestsDrawer(false)" class="font-semibold text-brand-600 hover:underline">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+    <script>
+        // -------------------------------------------------------------------------
+        // 1. NIGERIA NEW 11-CHARACTER DIGITAL ALPHANUMERIC POSTCODE ENGINE
+        //    Format from postcode.gov.ng: SS LL DDD AA BB
+        //    SS  = 2-letter State/Territory code (e.g., FC, OS, OY, LA, KD, BN)
+        //    LL  = 2-digit Local Government Area (LGA) code (01 - 99)
+        //    DDD = 3-character District code (e.g., A09, B12, K23)
+        //    AA  = 2-letter Area code (e.g., DB, IF, IV, IB)
+        //    BB  = 2-digit Building / Facility unit code (01 - 99)
+        // -------------------------------------------------------------------------
+        const NIGERIA_STATE_ANCHORS = {
+            'OS': { name: 'Osun State', lat: 7.4905, lng: 4.5521, defaultHub: 'Ile-Ife Agro Belt' },
+            'OY': { name: 'Oyo State', lat: 7.3775, lng: 3.9470, defaultHub: 'Ibadan / Oyo Agro Corridor' },
+            'FC': { name: 'FCT Abuja', lat: 9.0765, lng: 7.3986, defaultHub: 'Abuja FCT Agro Hub' },
+            'LA': { name: 'Lagos State', lat: 6.5244, lng: 3.3792, defaultHub: 'Lagos Agro-Trade Zone' },
+            'OG': { name: 'Ogun State', lat: 7.1475, lng: 3.3619, defaultHub: 'Abeokuta / Sagamu Farm Belt' },
+            'KD': { name: 'Kaduna State', lat: 11.0855, lng: 7.7199, defaultHub: 'Zaria / Giwa Grain Corridor' },
+            'KN': { name: 'Kano State', lat: 12.0022, lng: 8.5920, defaultHub: 'Kano Kadawa Irrigation Zone' },
+            'BN': { name: 'Benue State', lat: 7.7322, lng: 8.5391, defaultHub: 'Makurdi Food Basket Zone' },
+            'PL': { name: 'Plateau State', lat: 9.8965, lng: 8.8583, defaultHub: 'Jos Highland Farm Zone' },
+            'NG': { name: 'Niger State', lat: 9.6139, lng: 6.5569, defaultHub: 'Minna / Bida Rice Belt' },
+            'KW': { name: 'Kwara State', lat: 8.4799, lng: 4.5418, defaultHub: 'Ilorin / Offa Agro Zone' },
+            'ED': { name: 'Edo State', lat: 6.3350, lng: 5.6037, defaultHub: 'Benin / Ovia Oil Palm Belt' },
+            'RV': { name: 'Rivers State', lat: 4.8156, lng: 7.0498, defaultHub: 'Port Harcourt Agro Hub' },
+            'AN': { name: 'Anambra State', lat: 6.2209, lng: 7.0723, defaultHub: 'Awka / Omor Rice Basin' },
+            'NS': { name: 'Nasarawa State', lat: 8.4998, lng: 8.5153, defaultHub: 'Lafia Yam & Cassava Hub' },
+            'TR': { name: 'Taraba State', lat: 8.8937, lng: 11.3596, defaultHub: 'Jalingo Agro Zone' },
+            'AD': { name: 'Adamawa State', lat: 9.3265, lng: 12.3984, defaultHub: 'Yola Benue Valley' },
+            'BA': { name: 'Bauchi State', lat: 10.3158, lng: 9.8442, defaultHub: 'Bauchi Savannah Zone' },
+            'BO': { name: 'Borno State', lat: 11.8311, lng: 13.1510, defaultHub: 'Maiduguri Agro Hub' }
+        };
+
+        // Known NIPOST Digital Postcode Registry (11-character SS LL DDD AA BB format)
+        const NIPOST_DIGITAL_DB = {
+            // Osun State (Ile-Ife & Surrounding Farm Settlements)
+            'OS 04 B12 IF 07': { lat: 7.4905, lng: 4.5521, area: 'Ife Central Agro Hub, Ile-Ife, Osun' },
+            'OS 04 C18 IF 11': { lat: 7.5162, lng: 4.5280, area: 'OAU Teaching & Research Farm Axis, Ile-Ife, Osun' },
+            'OS 05 A04 MD 03': { lat: 7.4680, lng: 4.5910, area: 'Modakeke / Toro Cocoa Belt, Osun' },
+            'OS 06 D09 ED 15': { lat: 7.5620, lng: 4.4850, area: 'Edunabon / Moro Irrigation Axis, Osun' },
+            'OS 09 E02 IL 21': { lat: 7.6305, lng: 4.7412, area: 'Ilesa East Produce Corridor, Osun' },
+
+            // Oyo State (Ibadan, Akinyele, Moniya, Iseyin)
+            'OY 08 C04 IB 14': { lat: 7.3775, lng: 3.9470, area: 'Ibadan Agro-Allied Zone, Ibadan, Oyo' },
+            'OY 02 A11 MN 08': { lat: 7.5284, lng: 3.9122, area: 'Moniya / IITA Research Corridor, Oyo' },
+            'OY 11 B07 OY 19': { lat: 7.8430, lng: 3.9368, area: 'Oyo Town / Fiditi Maize & Cassava Belt, Oyo' },
+
+            // FCT Abuja (Wuse, Bwari, Gwagwalada, Kuje)
+            'FC 02 A09 DB 09': { lat: 9.0765, lng: 7.3986, area: 'Wuse II / Central Agro Desk, FCT Abuja' },
+            'FC 04 B15 GW 04': { lat: 8.9434, lng: 7.0767, area: 'Gwagwalada Mechanized Farm Zone, FCT Abuja' },
+            'FC 05 C03 KJ 12': { lat: 8.8795, lng: 7.2276, area: 'Kuje Poultry & Horticulture Hub, FCT Abuja' },
+
+            // Kaduna State (Zaria, Giwa, Sabon Gari)
+            'KD 03 D11 ZR 22': { lat: 11.0855, lng: 7.7199, area: 'Zaria / IAR Seed & Grain Corridor, Kaduna' },
+            'KD 07 A06 GW 10': { lat: 11.2580, lng: 7.4510, area: 'Giwa Sorghum & Maize Cluster, Kaduna' },
+
+            // Benue State (Makurdi, Gboko, Otukpo)
+            'BN 05 E02 MK 18': { lat: 7.7322, lng: 8.5391, area: 'Makurdi North Bank Agro Terminal, Benue' },
+            'BN 08 B14 GB 06': { lat: 7.3228, lng: 9.0011, area: 'Gboko Yam & Soybean Belt, Benue' },
+
+            // Lagos State (Ikeja, Victoria Island, Epe, Ikorodu)
+            'LA 12 K23 IV 95': { lat: 6.4281, lng: 3.4219, area: 'Victoria Island Commercial & Agro Desk, Lagos' },
+            'LA 07 M14 EP 09': { lat: 6.5841, lng: 3.9834, area: 'Epe Aquaculture & Residential Estate, Lagos' },
+            'LA 09 F08 IK 16': { lat: 6.6194, lng: 3.5105, area: 'Ikorodu Erikorodu Farm & Housing Scheme, Lagos' },
+            'LA 03 B19 YV 05': { lat: 6.5095, lng: 3.3711, area: 'Yaba / Surulere Technical Hub, Lagos' },
+
+            // Rivers State (Port Harcourt, Obio/Akpor, Eleme)
+            'RV 06 G15 PH 11': { lat: 4.8156, lng: 7.0498, area: 'GRA Phase 2 / Trans-Amadi Hub, Port Harcourt, Rivers' },
+            'RV 03 B08 OB 19': { lat: 4.8672, lng: 7.0124, area: 'Rumuokoro / Obio-Akpor Axis, Port Harcourt, Rivers' }
+        };
+
+        /**
+         * Parses and validates Nigeria's 11-character Digital Alphanumeric Postcode:
+         * SS LL DDD AA BB (e.g. FC 02 A09 DB 09)
+         */
+        function parseNigerianDigitalPostcode(raw) {
+            const compact = (raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            // Strictly 11 alphanumeric characters: 2 letters (State), 2 digits (LGA), 3 alnum (District), 2 letters (Area), 2 digits (Building)
+            const match = compact.match(/^([A-Z]{2})(\d{2})([A-Z0-9]{3})([A-Z]{2})(\d{2})$/);
+            if (match) {
+                const [, stateCode, lgaCode, districtCode, areaCode, buildingCode] = match;
+                return {
+                    isValidFormat: true,
+                    formatted: `${stateCode} ${lgaCode} ${districtCode} ${areaCode} ${buildingCode}`,
+                    compact,
+                    stateCode,
+                    lgaCode,
+                    districtCode,
+                    areaCode,
+                    buildingCode
+                };
+            }
+
+            // Partial/fallback extraction if user types slightly non-standard input
+            const fallbackState = compact.slice(0, 2).replace(/[^A-Z]/g, '') || 'OS';
+            const padded = (compact + '04B12IF07').slice(0, 11);
+            return {
+                isValidFormat: false,
+                formatted: `${padded.slice(0,2)} ${padded.slice(2,4)} ${padded.slice(4,7)} ${padded.slice(7,9)} ${padded.slice(9,11)}`,
+                compact: padded,
+                stateCode: NIGERIA_STATE_ANCHORS[fallbackState] ? fallbackState : 'OS',
+                lgaCode: padded.slice(2, 4),
+                districtCode: padded.slice(4, 7),
+                areaCode: padded.slice(7, 9),
+                buildingCode: padded.slice(9, 11)
+            };
+        }
+
+        /**
+         * Resolves any 11-character NIPOST Digital Postcode into { lat, lng, area, segments }.
+         */
+        function resolvePostcode(rawPostcode) {
+            const parsed = parseNigerianDigitalPostcode(rawPostcode);
+            const exact = NIPOST_DIGITAL_DB[parsed.formatted];
+            const stateInfo = NIGERIA_STATE_ANCHORS[parsed.stateCode] || NIGERIA_STATE_ANCHORS['OS'];
+
+            if (exact) {
+                return {
+                    code: parsed.formatted,
+                    lat: exact.lat,
+                    lng: exact.lng,
+                    area: exact.area,
+                    stateName: stateInfo.name,
+                    segments: parsed,
+                    isEstimated: false
+                };
+            }
+
+            // Deterministic spatial derivation from LGA (LL), District (DDD), Area (AA), and Building (BB)
+            let hash = 0;
+            const subKey = `${parsed.lgaCode}${parsed.districtCode}${parsed.areaCode}${parsed.buildingCode}`;
+            for (let i = 0; i < subKey.length; i++) {
+                hash = ((hash << 5) - hash) + subKey.charCodeAt(i);
+                hash |= 0;
+            }
+            const lgaNum = parseInt(parsed.lgaCode, 10) || 4;
+            const bldNum = parseInt(parsed.buildingCode, 10) || 7;
+            const angle = ((lgaNum * 29 + Math.abs(hash)) % 360) * (Math.PI / 180);
+            // Offset between 1.5 km and 18 km around the state/LGA anchor
+            const distDeg = 0.015 + (((Math.abs(hash) + bldNum) % 135) / 1000);
+
+            return {
+                code: parsed.formatted,
+                lat: Number((stateInfo.lat + Math.cos(angle) * distDeg).toFixed(4)),
+                lng: Number((stateInfo.lng + Math.sin(angle) * distDeg).toFixed(4)),
+                area: `District ${parsed.districtCode} · Area ${parsed.areaCode}, ${stateInfo.name}`,
+                stateName: stateInfo.name,
+                segments: parsed,
+                isEstimated: true
+            };
+        }
+
+        // -------------------------------------------------------------------------
+        // 3. SEEDED DIRECTORY OF AGRICULTURAL & DOMESTIC/ARTISAN PROVIDERS
+        // -------------------------------------------------------------------------
+        const CATEGORIES = [
+            { id: 'All', sector: 'All', icon: 'layers' },
+            // Home, Energy & Artisans
+            { id: 'Plumbing & Borehole Services', sector: 'Home, Energy & Artisans', icon: 'wrench' },
+            { id: 'Electrical & Rewiring', sector: 'Home, Energy & Artisans', icon: 'zap' },
+            { id: 'Solar & Inverter Installers', sector: 'Home, Energy & Artisans', icon: 'sun' },
+            { id: 'Generator & Power Mechanics', sector: 'Home, Energy & Artisans', icon: 'gauge' },
+            { id: 'AC & Refrigeration Technicians', sector: 'Home, Energy & Artisans', icon: 'snowflake' },
+            { id: 'CCTV, Security & Gates', sector: 'Home, Energy & Artisans', icon: 'shield-alert' },
+            { id: 'Carpentry, POP & Painting', sector: 'Home, Energy & Artisans', icon: 'hammer' },
+            { id: 'Cleaning, Fumigation & Tailoring', sector: 'Home, Energy & Artisans', icon: 'sparkles' },
+            // Agriculture & Farm
+            { id: 'Mechanization & Tractors', sector: 'Agriculture & Farm', icon: 'tractor' },
+            { id: 'Agronomy & Soil', sector: 'Agriculture & Farm', icon: 'sprout' },
+            { id: 'Irrigation & Water', sector: 'Agriculture & Farm', icon: 'droplets' },
+            { id: 'Veterinary & Livestock', sector: 'Agriculture & Farm', icon: 'stethoscope' },
+            { id: 'Drone Spraying & Pest', sector: 'Agriculture & Farm', icon: 'plane' },
+            { id: 'Agro-Logistics & Cold Chain', sector: 'Agriculture & Farm', icon: 'truck' },
+            { id: 'Seedlings & Processing', sector: 'Agriculture & Farm', icon: 'wheat' }
+        ];
+
+        const CATEGORY_TO_SECTOR = CATEGORIES.reduce((acc, c) => {
+            acc[c.id] = c.sector;
+            return acc;
+        }, {});
+
+        let providers = [
+            // --- ILE-IFE & OSUN STATE (Home, Energy & Artisans + Agriculture) ---
+            {
+                id: 'ng1',
+                name: 'Oduduwa Reliable Plumbers & Borehole Works',
+                category: 'Plumbing & Borehole Services',
+                postcode: 'OS 04 B12 IF 07',
+                rate: 10000,
+                unit: '/visit',
+                rating: 4.9,
+                reviews: 184,
+                verified: true,
+                skills: ['GeePee Tank & Stand', 'Submersible Pump Pull-Out', 'PPR & WC Leak Repairs'],
+                bio: '24/7 emergency plumbing team in Ile-Ife specializing in overhead tank pressure boosters, borehole flushing, and neat PPR piping.'
+            },
+            {
+                id: 'ng2',
+                name: 'Ife-Central Certified Electrical & Meter Techs',
+                category: 'Electrical & Rewiring',
+                postcode: 'OS 04 C18 IF 11',
+                rate: 12000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 152,
+                verified: true,
+                skills: ['Automatic Changeover Setup', 'IBEDC Prepaid Meter Wiring', 'Full House Conduit Rewiring'],
+                bio: 'NEMSA-certified electricians handling distribution board upgrades, earth leakage protection, and commercial phase balancing.'
+            },
+            {
+                id: 'ng3',
+                name: 'Mayfair SunPower Solar & Inverter Engineers',
+                category: 'Solar & Inverter Installers',
+                postcode: 'OS 05 A04 MD 03',
+                rate: 35000,
+                unit: '/kVA',
+                rating: 5.0,
+                reviews: 119,
+                verified: true,
+                skills: ['5kVA–20kVA Hybrid Inverters', 'LiFePO4 Lithium Banks', 'Monocrystalline Roof Arrays'],
+                bio: 'Clean, zero-blackout solar installations with neat trunking, surge arrestors, and mobile app battery monitoring.'
+            },
+            {
+                id: 'ng4',
+                name: 'Lagere CoolBreeze AC & Generator Services',
+                category: 'AC & Refrigeration Technicians',
+                postcode: 'OS 06 D09 ED 15',
+                rate: 15000,
+                unit: '/visit',
+                rating: 4.7,
+                reviews: 98,
+                verified: true,
+                skills: ['R410A / R22 Gas Refill', 'Split & Standing AC Install', 'Inverter Compressor Repair'],
+                bio: 'Fast chemical wash, copper pipe brazing, and cooling diagnostics for homes, hostels, and cold rooms across Osun.'
+            },
+            {
+                id: 'ng5',
+                name: 'Ilesa-Ife Royal POP, Carpentry & Interior Paint',
+                category: 'Carpentry, POP & Painting',
+                postcode: 'OS 09 E02 IL 21',
+                rate: 25000,
+                unit: '/job',
+                rating: 4.8,
+                reviews: 87,
+                verified: true,
+                skills: ['Modern POP Ceilings', 'HDF Kitchen Cabinets', 'Dulux & Berger Screeding'],
+                bio: 'Precision interior finishing artisans delivering acoustic POP designs, custom wardrobes, and weather-shield exterior painting.'
+            },
+
+            // --- IBADAN & OYO STATE (Home, Energy & Artisans) ---
+            {
+                id: 'ng6',
+                name: 'Bodija Master Plumbers & Sump Pump Specialists',
+                category: 'Plumbing & Borehole Services',
+                postcode: 'OY 08 C04 IB 14',
+                rate: 12000,
+                unit: '/visit',
+                rating: 4.9,
+                reviews: 214,
+                verified: true,
+                skills: ['Borehole Air-Lift Flushing', 'Water Heater & Mixer Install', 'Soakaway & Drainage Piping'],
+                bio: 'Trusted residential and estate plumbers serving Bodija, Ring Road, and Akobo with warranty-backed leak detection.'
+            },
+            {
+                id: 'ng7',
+                name: 'Oyo-Grid Solar PV & Lithium Retrofits',
+                category: 'Solar & Inverter Installers',
+                postcode: 'OY 02 A11 MN 08',
+                rate: 38000,
+                unit: '/kVA',
+                rating: 4.9,
+                reviews: 163,
+                verified: true,
+                skills: ['Felicity & Deye Hybrid Systems', 'Solar Borehole Conversions', 'Inverter Board Servicing'],
+                bio: 'Engineered solar energy systems designed to power freezers, ACs, and home offices seamlessly through grid outages.'
+            },
+            {
+                id: 'ng8',
+                name: 'Oluyole Perkins, Mikano & Petrol Gen Clinic',
+                category: 'Generator & Power Mechanics',
+                postcode: 'OY 11 B07 OY 19',
+                rate: 15000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 176,
+                verified: true,
+                skills: ['15kVA–100kVA Diesel Overhaul', 'Sumec Firman & Elepaq Tuning', 'AVR & Starter Coil Replacement'],
+                bio: 'Mobile generator mechanics equipped with genuine oil filters, injectors, and alternators for rapid on-site servicing.'
+            },
+            {
+                id: 'ng9',
+                name: 'Akinyele Smart CCTV, Electric Fence & Gate Tech',
+                category: 'CCTV, Security & Gates',
+                postcode: 'OY 02 A11 MN 08',
+                rate: 20000,
+                unit: '/point',
+                rating: 4.9,
+                reviews: 104,
+                verified: true,
+                skills: ['4G Solar PTZ Cameras', 'High-Voltage Perimeter Fence', 'Centurion Sliding Gate Motors'],
+                bio: 'Complete compound security automation with smartphone remote viewing, energizer alarms, and DSTV multi-room setup.'
+            },
+
+            // --- FCT ABUJA (Home, Energy & Artisans) ---
+            {
+                id: 'ng10',
+                name: 'Wuse II VoltGuard Electrical & Smart Panels',
+                category: 'Electrical & Rewiring',
+                postcode: 'FC 02 A09 DB 09',
+                rate: 18000,
+                unit: '/visit',
+                rating: 4.9,
+                reviews: 193,
+                verified: true,
+                skills: ['3-Phase Distribution Boards', 'AEDC Meter & Surge Arrestors', 'Chandelier & Recessed LEDs'],
+                bio: 'COREN-supervised electrical engineers handling estate rewiring, automated ATS panels, and fault tracing across Abuja.'
+            },
+            {
+                id: 'ng11',
+                name: 'Gwagwalada HydroDrill Borehole & Plumbing',
+                category: 'Plumbing & Borehole Services',
+                postcode: 'FC 04 B15 GW 04',
+                rate: 15000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 138,
+                verified: true,
+                skills: ['Geophysical Water Survey', 'Inter-Lox Submersible Pumps', 'Overhead Tank Automation'],
+                bio: 'End-to-end borehole drilling, casing, float-switch automation, and emergency pipe repairs for FCT homes and farms.'
+            },
+            {
+                id: 'ng12',
+                name: 'Kuje EcoClean, Fumigation & Bespoke Tailoring Hub',
+                category: 'Cleaning, Fumigation & Tailoring',
+                postcode: 'FC 05 C03 KJ 12',
+                rate: 25000,
+                unit: '/job',
+                rating: 4.9,
+                reviews: 127,
+                verified: true,
+                skills: ['Odourless Gel & Fog Fumigation', 'Post-Construction Deep Clean', 'Express Senator & Corporate Tailoring'],
+                bio: 'LASG/FCT-certified pest control and sparkling home deep-cleaning crew alongside master bespoke tailors with home measurement.'
+            },
+            {
+                id: 'ng13',
+                name: 'Abuja ArcticPro HVAC & Chiller Engineers',
+                category: 'AC & Refrigeration Technicians',
+                postcode: 'FC 02 A09 DB 09',
+                rate: 18000,
+                unit: '/visit',
+                rating: 4.9,
+                reviews: 149,
+                verified: true,
+                skills: ['Inverter Split AC Servicing', 'Cassette & Ducted HVAC', 'Walk-In Cold Room Repair'],
+                bio: 'Precision HVAC technicians offering genuine refrigerants, PCB board repairs, and preventative maintenance contracts.'
+            },
+
+            // --- LAGOS STATE (Home, Energy & Artisans) ---
+            {
+                id: 'ng14',
+                name: 'Lekki-VI SunVolt Hybrid Solar & Lithium Systems',
+                category: 'Solar & Inverter Installers',
+                postcode: 'LA 12 K23 IV 95',
+                rate: 45000,
+                unit: '/kVA',
+                rating: 5.0,
+                reviews: 241,
+                verified: true,
+                skills: ['10kVA–50kVA 3-Phase Solar', 'Wall-Mount Lithium Batteries', 'Bifacial Roof Mounting'],
+                bio: 'Tier-1 solar integrators delivering silent, 24/7 clean power for Victoria Island, Ikoyi, and Lekki residences and offices.'
+            },
+            {
+                id: 'ng15',
+                name: 'Yaba-Surulere Rapid Plumbers & Sanitary Fitters',
+                category: 'Plumbing & Borehole Services',
+                postcode: 'LA 03 B19 YV 05',
+                rate: 15000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 229,
+                verified: true,
+                skills: ['Concealed Cistern Repairs', 'Grundfos Pressure Boosters', 'Water Treatment & RO Filters'],
+                bio: 'Prompt mainland plumbers resolving burst pipes, low water pressure, and borehole iron-water filtration within 60 minutes.'
+            },
+            {
+                id: 'ng16',
+                name: 'Ikorodu-Epe Heavy Diesel Gen & ATS Mechanics',
+                category: 'Generator & Power Mechanics',
+                postcode: 'LA 09 F08 IK 16',
+                rate: 20000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 165,
+                verified: true,
+                skills: ['Perkins & Lister Top Overhaul', 'Soundproof Canopy Acoustic Foam', 'Smart ATS Auto-Start'],
+                bio: 'Experienced industrial and residential generator engineers keeping estates, bakeries, and cold rooms running 24/7.'
+            },
+            {
+                id: 'ng17',
+                name: 'Mainland Luxe POP, Tiling & Screeding Artisans',
+                category: 'Carpentry, POP & Painting',
+                postcode: 'LA 03 B19 YV 05',
+                rate: 30000,
+                unit: '/job',
+                rating: 4.9,
+                reviews: 142,
+                verified: true,
+                skills: ['Spanish & Vitrified Floor Tiling', 'Suspended Gypsum & POP', 'HDF Doors & Wardrobes'],
+                bio: 'Master finishing guild delivering laser-leveled floor tiling, floating TV consoles, and damp-proof wall screeding.'
+            },
+
+            // --- ZARIA / KADUNA & MAKURDI / BENUE (Home, Energy & Artisans) ---
+            {
+                id: 'ng18',
+                name: 'Zaria Northern Sun Solar & Borehole Pumps',
+                category: 'Solar & Inverter Installers',
+                postcode: 'KD 03 D11 ZR 22',
+                rate: 32000,
+                unit: '/kVA',
+                rating: 4.9,
+                reviews: 118,
+                verified: true,
+                skills: ['High-Yield Solar PV Arrays', 'DC Solar Submersible Pumps', 'Tubular & Lithium Banks'],
+                bio: 'Harnessing northern Nigeria’s peak irradiance for reliable home inverters and high-volume solar water pumping.'
+            },
+            {
+                id: 'ng19',
+                name: 'Sabon-Gari SparkSafe Electricians & Rewiring',
+                category: 'Electrical & Rewiring',
+                postcode: 'KD 07 A06 GW 10',
+                rate: 10000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 94,
+                verified: true,
+                skills: ['KEDCO Prepaid Meter Setup', 'Voltage Stabilizer Bypass', 'Shop & Residence Wiring'],
+                bio: 'Reliable electrical fault-finders installing automatic voltage protectors, solar floodlights, and neat conduit circuits.'
+            },
+            {
+                id: 'ng20',
+                name: 'Makurdi Benue-Flow Plumbers & Tank Installers',
+                category: 'Plumbing & Borehole Services',
+                postcode: 'BN 05 E02 MK 18',
+                rate: 10000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 107,
+                verified: true,
+                skills: ['Overhead Tank Stanchions', 'Borehole Pump Replacement', 'Bathroom & Kitchen Piping'],
+                bio: 'Fast residential plumbing and borehole maintenance crew covering High Level, North Bank, and Wurukum in Makurdi.'
+            },
+
+            // --- PORT HARCOURT / RIVERS STATE (Home, Energy & Artisans) ---
+            {
+                id: 'ng21',
+                name: 'Trans-Amadi PowerFix Gen, Solar & HVAC Techs',
+                category: 'Generator & Power Mechanics',
+                postcode: 'RV 06 G15 PH 11',
+                rate: 22000,
+                unit: '/visit',
+                rating: 4.9,
+                reviews: 171,
+                verified: true,
+                skills: ['CAT & Mikano Servicing', 'Hybrid Inverter Integration', 'Industrial Generator Diagnostics'],
+                bio: 'Port Harcourt power specialists servicing residential and commercial diesel generators, ATS panels, and backup inverters.'
+            },
+            {
+                id: 'ng22',
+                name: 'Obio-Akpor SecureView CCTV & Automated Gates',
+                category: 'CCTV, Security & Gates',
+                postcode: 'RV 03 B08 OB 19',
+                rate: 22000,
+                unit: '/point',
+                rating: 4.8,
+                reviews: 113,
+                verified: true,
+                skills: ['Hikvision ColorVu Night CCTV', 'Electric Razor & Wire Fence', 'Video Doorbell Intercoms'],
+                bio: 'Professional security installers protecting homes, estates, and warehouses across Port Harcourt with 24/7 mobile alerts.'
+            },
+
+            // --- EXISTING 17 AGRICULTURAL SERVICE PROVIDERS (INTACT) ---
+            {
+                id: 'ag1',
+                name: 'Ooni Agro-Mechanization & Tractor Fleet',
+                category: 'Mechanization & Tractors',
+                postcode: 'OS 04 C18 IF 11',
+                rate: 38000,
+                unit: '/hectare',
+                rating: 4.9,
+                reviews: 164,
+                verified: true,
+                skills: ['75HP 4WD Tractors', 'Disc Ploughing', 'Cassava & Maize Ridging'],
+                bio: 'GPS-dispatched Massey Ferguson & John Deere tractors stationed near OAU Farm Axis for rapid land clearing, ploughing, and harrowing.'
+            },
+            {
+                id: 'ag2',
+                name: 'Ife Precision Soil & Crop Advisory',
+                category: 'Agronomy & Soil',
+                postcode: 'OS 04 B12 IF 07',
+                rate: 18000,
+                unit: '/sample',
+                rating: 5.0,
+                reviews: 92,
+                verified: true,
+                skills: ['NPK & pH Lab Analysis', 'Cocoa Rehabilitation', 'Fertilizer Prescription'],
+                bio: 'Certified soil scientists offering 24-hour mobile NPK diagnostics, micronutrient mapping, and tailored crop yield plans for Osun farmers.'
+            },
+            {
+                id: 'ag3',
+                name: 'Toro Hybrid Cocoa & Oil Palm Nursery',
+                category: 'Seedlings & Processing',
+                postcode: 'OS 05 A04 MD 03',
+                rate: 25000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 118,
+                verified: true,
+                skills: ['CRIN Hybrid Cocoa', 'Tenera Oil Palm', 'Mobile Cassava Grater'],
+                bio: 'High-yielding, early-maturing cocoa and oil palm seedlings plus on-farm mobile cassava grating and dewatering units.'
+            },
+            {
+                id: 'ag4',
+                name: 'Moro Solar Drip & Borehole Engineers',
+                category: 'Irrigation & Water',
+                postcode: 'OS 06 D09 ED 15',
+                rate: 45000,
+                unit: '/hectare',
+                rating: 4.9,
+                reviews: 74,
+                verified: true,
+                skills: ['Drip Tape Layout', 'Submersible Solar Pumps', 'Dry-Season Vegetable Farming'],
+                bio: 'Year-round water security specialists installing solar-powered farm boreholes, overhead sprinklers, and fertigation manifolds.'
+            },
+            {
+                id: 'ag5',
+                name: 'Ilesa-Ife Cold-Chain & Produce Haulage',
+                category: 'Agro-Logistics & Cold Chain',
+                postcode: 'OS 09 E02 IL 21',
+                rate: 30000,
+                unit: '/trip',
+                rating: 4.7,
+                reviews: 109,
+                verified: true,
+                skills: ['5-Ton Farm-Gate Trucks', 'Plastic Harvest Crates', 'Direct Off-Taker Delivery'],
+                bio: 'Prompt farm-gate evacuation of fresh tomatoes, plantains, maize, and cocoa beans directly to regional markets and processors.'
+            },
+            {
+                id: 'ag6',
+                name: 'AeroFarm UAV Spraying & Pest Control',
+                category: 'Drone Spraying & Pest',
+                postcode: 'OY 02 A11 MN 08',
+                rate: 22000,
+                unit: '/hectare',
+                rating: 4.9,
+                reviews: 131,
+                verified: true,
+                skills: ['30L Agras Spray Drones', 'Fall Armyworm Control', 'NDVI Crop Stress Mapping'],
+                bio: 'Precision agricultural drone fleet covering up to 12 hectares per hour with 90% water savings and zero crop trampling.'
+            },
+            {
+                id: 'ag7',
+                name: 'Oyo Cassava & Grain Mobile Processing',
+                category: 'Seedlings & Processing',
+                postcode: 'OY 11 B07 OY 19',
+                rate: 28000,
+                unit: '/day',
+                rating: 4.8,
+                reviews: 147,
+                verified: true,
+                skills: ['Mobile Maize Sheller', 'Flash Garri Fryer', 'Grain Moisture Testing'],
+                bio: 'Trailer-mounted maize shellers and stainless cassava processing rigs brought straight to your farm cluster to cut post-harvest loss.'
+            },
+            {
+                id: 'ag8',
+                name: 'Oyo-Ibadan Livestock & Poultry Vet Clinic',
+                category: 'Veterinary & Livestock',
+                postcode: 'OY 08 C04 IB 14',
+                rate: 15000,
+                unit: '/visit',
+                rating: 4.9,
+                reviews: 205,
+                verified: true,
+                skills: ['Poultry Vaccination', 'Ruminant Deworming', 'Feed Formulation Audit'],
+                bio: 'Mobile veterinary doctors providing emergency flock diagnostics, Newcastle/Gumboro vaccination schedules, and biosecurity audits.'
+            },
+            {
+                id: 'ag9',
+                name: 'Gwagwalada Heavy Tillage & Combine Hire',
+                category: 'Mechanization & Tractors',
+                postcode: 'FC 04 B15 GW 04',
+                rate: 42000,
+                unit: '/hectare',
+                rating: 4.9,
+                reviews: 88,
+                verified: true,
+                skills: ['Boom Sprayers', 'Maize Combine Harvester', 'Laser Land Leveling'],
+                bio: 'Commercial fleet serving FCT, Niger, and Nasarawa farms with punctual operator-backed tractors and grain harvesters.'
+            },
+            {
+                id: 'ag10',
+                name: 'Kuje Greenhouse & Drip Fertigation Tech',
+                category: 'Irrigation & Water',
+                postcode: 'FC 05 C03 KJ 12',
+                rate: 50000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 63,
+                verified: true,
+                skills: ['Net-House Construction', 'Habanero & Tomato Drip', 'Hydroponic Nutrients'],
+                bio: 'Turnkey screenhouse builders and drip irrigation engineers helping FCT peri-urban growers triple dry-season yields.'
+            },
+            {
+                id: 'ag11',
+                name: 'Capital Agro-Lab & Export Certification',
+                category: 'Agronomy & Soil',
+                postcode: 'FC 02 A09 DB 09',
+                rate: 24000,
+                unit: '/sample',
+                rating: 5.0,
+                reviews: 57,
+                verified: true,
+                skills: ['Aflatoxin Testing', 'Soil Heavy Metal Screen', 'GlobalG.A.P Advisory'],
+                bio: 'ISO-aligned soil, water, and produce residue testing laboratory supporting export-ready agribusinesses in Abuja.'
+            },
+            {
+                id: 'ag12',
+                name: 'Zaria Seed Multiplication & Agronomy Hub',
+                category: 'Agronomy & Soil',
+                postcode: 'KD 03 D11 ZR 22',
+                rate: 20000,
+                unit: '/visit',
+                rating: 4.9,
+                reviews: 112,
+                verified: true,
+                skills: ['Striga-Resistant Maize', 'Sorghum & Soybean Trials', 'Soil Salinity Mapping'],
+                bio: 'Specialist northern savannah agronomists providing certified foundation seeds and precision spacing advisory.'
+            },
+            {
+                id: 'ag13',
+                name: 'Savannah Mobile Cattle & Small Ruminant Vet',
+                category: 'Veterinary & Livestock',
+                postcode: 'KD 07 A06 GW 10',
+                rate: 16000,
+                unit: '/visit',
+                rating: 4.8,
+                reviews: 95,
+                verified: true,
+                skills: ['CBPP & FMD Vaccination', 'Artificial Insemination', 'Pasture Silage Setup'],
+                bio: 'Field veterinary team supporting dairy clusters, fattening ranches, and smallholder pastoralists across Kaduna.'
+            },
+            {
+                id: 'ag14',
+                name: 'Benue-Abuja Reefer & Produce Haulage',
+                category: 'Agro-Logistics & Cold Chain',
+                postcode: 'BN 05 E02 MK 18',
+                rate: 55000,
+                unit: '/trip',
+                rating: 4.9,
+                reviews: 143,
+                verified: true,
+                skills: ['Refrigerated Box Trucks', 'Citrus & Mango Crating', 'Bulk Soybean Haulage'],
+                bio: 'Temperature-controlled farm-gate logistics linking Benue orchards and yam/grain hubs to Abuja and Southern markets.'
+            },
+            {
+                id: 'ag15',
+                name: 'Gboko Drone Crop Protection & Spraying',
+                category: 'Drone Spraying & Pest',
+                postcode: 'BN 08 B14 GB 06',
+                rate: 21000,
+                unit: '/hectare',
+                rating: 4.8,
+                reviews: 69,
+                verified: true,
+                skills: ['Soybean Rust Spraying', 'Orchard Canopy Mist', 'Boundary GIS Mapping'],
+                bio: 'Rapid aerial pesticide and foliar fertilizer application for large-scale yam, rice, and soybean farms in Benue.'
+            },
+            {
+                id: 'ag16',
+                name: 'Epe Aquaculture & Water Quality Lab',
+                category: 'Veterinary & Livestock',
+                postcode: 'LA 07 M14 EP 09',
+                rate: 20000,
+                unit: '/visit',
+                rating: 4.9,
+                reviews: 124,
+                verified: true,
+                skills: ['Catfish & Tilapia Vet', 'Dissolved Oxygen Audit', 'RAS Pond Engineering'],
+                bio: 'Aquatic veterinarians and recirculating aquaculture engineers serving Epe, Ibeju-Lekki, and Ikorodu fish farms.'
+            },
+            {
+                id: 'ag17',
+                name: 'Lagos Cold-Storage & Export Consolidation',
+                category: 'Agro-Logistics & Cold Chain',
+                postcode: 'LA 12 K23 IV 95',
+                rate: 45000,
+                unit: '/trip',
+                rating: 4.8,
+                reviews: 83,
+                verified: true,
+                skills: ['Solar Cold-Room Slots', 'Pre-Cooling & Grading', 'Port & Airport Dispatch'],
+                bio: 'Chilled aggregation and last-mile cold-chain transport connecting peri-urban farms to Lagos supermarkets and export terminals.'
+            }
+        ];
+
+        // -------------------------------------------------------------------------
+        // 4. APPLICATION STATE
+        // -------------------------------------------------------------------------
+        const state = {
+            role: 'client', // 'client' | 'provider'
+            clientPostcode: 'OS 04 B12 IF 07',
+            clientLocation: resolvePostcode('OS 04 B12 IF 07'),
+            radiusKm: 35,
+            selectedSector: 'All', // 'All' | 'Home, Energy & Artisans' | 'Agriculture & Farm'
+            selectedCategory: 'All',
+            keywordQuery: '',
+            unit: 'KM', // 'KM' | 'MI'
+            highlightedProviderId: null,
+            requests: [
+                {
+                    id: 'NL-4912',
+                    providerName: 'Oduduwa Reliable Plumbers & Borehole Works',
+                    category: 'Plumbing & Borehole Services',
+                    clientPostcode: 'OS 04 B12 IF 07',
+                    providerPostcode: 'OS 04 B12 IF 07',
+                    distanceStr: '0.0 km',
+                    date: '2026-12-03',
+                    scope: '1 Standard Visit',
+                    urgency: 'Same-Day Priority Dispatch',
+                    message: 'GeePee overhead tank float-switch replacement and submersible pump pressure check.',
+                    status: 'Confirmed · Technician Dispatched'
+                }
+            ]
+        };
+
+        // -------------------------------------------------------------------------
+        // 5. INITIALIZATION & NAVIGATION
+        // -------------------------------------------------------------------------
+        document.addEventListener('DOMContentLoaded', () => {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            document.getElementById('booking-date').value = tomorrow.toISOString().split('T')[0];
+
+            renderCategoryPills();
+            renderRequestsDrawer();
+            applyPostcodeSearch(false);
+            lucide.createIcons();
+        });
+
+        function switchRole(role) {
+            state.role = role;
+            const clientView = document.getElementById('view-client');
+            const providerView = document.getElementById('view-provider');
+            const tabClient = document.getElementById('tab-client');
+            const tabProvider = document.getElementById('tab-provider');
+
+            if (role === 'client') {
+                clientView.classList.remove('hidden');
+                providerView.classList.add('hidden');
+                tabClient.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-brand-600 shadow-sm';
+                tabProvider.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all';
+                renderMarketplace();
+            } else {
+                clientView.classList.add('hidden');
+                providerView.classList.remove('hidden');
+                tabProvider.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-brand-600 shadow-sm';
+                tabClient.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all';
+            }
+            lucide.createIcons();
+        }
+
+        function toggleUnit() {
+            state.unit = state.unit === 'KM' ? 'MI' : 'KM';
+            document.getElementById('unit-label').textContent = state.unit;
+            updateRadius(state.radiusKm);
+        }
+
+        // -------------------------------------------------------------------------
+        // 6. POSTCODE SEARCH, SEGMENT DISPLAY & RADIUS CONTROLS
+        // -------------------------------------------------------------------------
+        function selectPresetPostcode(code) {
+            document.getElementById('postcode-input').value = code;
+            applyPostcodeSearch(true);
+        }
+
+        function useDetectedDemoLocation() {
+            const hubs = [
+                'OS 04 B12 IF 07',
+                'OY 08 C04 IB 14',
+                'FC 02 A09 DB 09',
+                'KD 03 D11 ZR 22',
+                'BN 05 E02 MK 18',
+                'LA 12 K23 IV 95',
+                'RV 06 G15 PH 11'
+            ];
+            const next = hubs[(hubs.indexOf(state.clientLocation.code) + 1) % hubs.length];
+            document.getElementById('postcode-input').value = next;
+            applyPostcodeSearch(true);
+            showToast(`Nigerian Hub GPS set to ${next}`, 'info');
+        }
+
+        function renderPostcodeSegmentBreakdown(resolved) {
+            const container = document.getElementById('postcode-segment-breakdown');
+            const seg = resolved.segments;
+            container.innerHTML = `
+                <span class="text-slate-400 font-sans font-medium mr-0.5">NIPOST Segments:</span>
+                <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/70" title="State Code">State: <strong>${seg.stateCode}</strong> (${resolved.stateName})</span>
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/70" title="Local Government Area">LGA: <strong>${seg.lgaCode}</strong></span>
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/70" title="District Code">District: <strong>${seg.districtCode}</strong></span>
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/70" title="Area Code">Area: <strong>${seg.areaCode}</strong></span>
+                <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70" title="Building / Facility Unit">Building: <strong>${seg.buildingCode}</strong></span>
+            `;
+        }
+
+        function applyPostcodeSearch(notify = false) {
+            const raw = document.getElementById('postcode-input').value.trim();
+            if (!raw) {
+                showToast('Please enter an 11-character NIPOST Digital Postcode.', 'error');
+                return;
+            }
+            const resolved = resolvePostcode(raw);
+            state.clientPostcode = resolved.code;
+            state.clientLocation = resolved;
+            state.highlightedProviderId = null;
+
+            // Normalize input display to clean SS LL DDD AA BB format
+            document.getElementById('postcode-input').value = resolved.code;
+
+            // Update UI Location Badges
+            const locTag = document.getElementById('resolved-location-tag');
+            locTag.textContent = `${resolved.area} (${resolved.lat.toFixed(4)}° N, ${resolved.lng.toFixed(4)}° E)`;
+            document.getElementById('legend-client-pc').textContent = resolved.code;
+            document.getElementById('subtitle-postcode').textContent = resolved.code;
+
+            renderPostcodeSegmentBreakdown(resolved);
+            renderMarketplace();
+
+            if (notify) {
+                showToast(`Mapped service providers around ${resolved.code}`, 'success');
+            }
+        }
+
+        function updateRadius(val) {
+            state.radiusKm = Number(val);
+            document.getElementById('radius-value-display').textContent = formatDistance(state.radiusKm);
+            renderMarketplace();
+        }
+
+        function selectSector(sector) {
+            state.selectedSector = sector;
+            state.selectedCategory = 'All';
+
+            document.querySelectorAll('.sector-tab').forEach(btn => {
+                const isMatch = btn.getAttribute('data-sector') === sector;
+                btn.className = isMatch
+                    ? 'sector-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-xs flex items-center gap-1.5'
+                    : 'sector-tab px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5';
+            });
+
+            renderCategoryPills();
+            renderMarketplace();
+        }
+
+        function updateKeywordSearch(val) {
+            state.keywordQuery = val.trim().toLowerCase();
+            const clearBtn = document.getElementById('clear-keyword-btn');
+            if (state.keywordQuery) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            renderMarketplace();
+        }
+
+        function clearKeywordSearch() {
+            const input = document.getElementById('keyword-search-input');
+            input.value = '';
+            updateKeywordSearch('');
+            input.focus();
+        }
+
+        function renderCategoryPills() {
+            const container = document.getElementById('category-filters');
+            const visibleCategories = CATEGORIES.filter(cat =>
+                cat.id === 'All' || state.selectedSector === 'All' || cat.sector === state.selectedSector
+            );
+
+            container.innerHTML = visibleCategories.map(cat => {
+                const active = state.selectedCategory === cat.id;
+                return `
+                    <button onclick="selectCategory('${cat.id}')" 
+                        class="shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition border ${
+                            active 
+                            ? 'bg-slate-900 text-white border-slate-900 shadow-xs' 
+                            : 'bg-white hover:bg-slate-50 text-slate-600 border-slate-200'
+                        }">
+                        <i data-lucide="${cat.icon}" class="w-3.5 h-3.5"></i>
+                        <span>${cat.id}</span>
+                    </button>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function selectCategory(categoryId) {
+            state.selectedCategory = categoryId;
+            renderCategoryPills();
+            renderMarketplace();
+        }
+
+        // -------------------------------------------------------------------------
+        // 7. COMPUTE MATCHES, RENDER CARDS & SVG PROXIMITY RADAR
+        // -------------------------------------------------------------------------
+        function getComputedProviders() {
+            const cLat = state.clientLocation.lat;
+            const cLng = state.clientLocation.lng;
+            const q = state.keywordQuery;
+
+            return providers
+                .map(p => {
+                    const pLoc = resolvePostcode(p.postcode);
+                    const distanceKm = calculateHaversineKm(cLat, cLng, pLoc.lat, pLoc.lng);
+                    const bearing = calculateBearing(cLat, cLng, pLoc.lat, pLoc.lng);
+                    const sector = CATEGORY_TO_SECTOR[p.category] || 'Home, Energy & Artisans';
+                    return {
+                        ...p,
+                        sector,
+                        postcode: pLoc.code,
+                        location: pLoc,
+                        distanceKm,
+                        bearing,
+                        etaMins: estimateEtaMinutes(distanceKm)
+                    };
+                })
+                .filter(p => {
+                    const withinRadius = p.distanceKm <= state.radiusKm;
+                    const matchesSector = state.selectedSector === 'All' || p.sector === state.selectedSector;
+                    const matchesCategory = state.selectedCategory === 'All' || p.category === state.selectedCategory;
+                    const matchesKeyword = !q || (
+                        p.name.toLowerCase().includes(q) ||
+                        p.category.toLowerCase().includes(q) ||
+                        p.bio.toLowerCase().includes(q) ||
+                        p.postcode.toLowerCase().includes(q) ||
+                        p.location.area.toLowerCase().includes(q) ||
+                        p.skills.some(s => s.toLowerCase().includes(q))
+                    );
+                    return withinRadius && matchesSector && matchesCategory && matchesKeyword;
+                })
+                .sort((a, b) => {
+                    const sortMode = document.getElementById('sort-select')?.value || 'distance';
+                    if (sortMode === 'rating') return b.rating - a.rating || a.distanceKm - b.distanceKm;
+                    if (sortMode === 'rate_asc') return a.rate - b.rate || a.distanceKm - b.distanceKm;
+                    return a.distanceKm - b.distanceKm;
+                });
+        }
+
+        function renderMarketplace() {
+            const matches = getComputedProviders();
+            const nearestId = matches.length > 0
+                ? [...matches].sort((a, b) => a.distanceKm - b.distanceKm)[0].id
+                : null;
+
+            document.getElementById('results-count').textContent = matches.length;
+            document.getElementById('radar-count-label').textContent = `${matches.length} in ${formatDistance(state.radiusKm)}`;
+
+            renderRadarSVG(matches, nearestId);
+            renderProviderCards(matches, nearestId);
+            lucide.createIcons();
+        }
+
+        function renderRadarSVG(matches, nearestId) {
+            const svg = document.getElementById('proximity-radar-svg');
+            const cx = 200, cy = 200, maxR = 168;
+
+            const rings = [0.33, 0.66, 1.0];
+            let svgContent = `
+                <!-- Crosshairs -->
+                <line x1="${cx}" y1="${cy - maxR}" x2="${cx}" y2="${cy + maxR}" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+                <line x1="${cx - maxR}" y1="${cy}" x2="${cx + maxR}" y2="${cy}" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+            `;
+
+            rings.forEach((ratio, idx) => {
+                const r = maxR * ratio;
+                const ringDist = formatDistance(state.radiusKm * ratio);
+                svgContent += `
+                    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${idx === 2 ? '#334155' : '#1e293b'}" stroke-width="${idx === 2 ? '1.5' : '1'}" />
+                    <text x="${cx + 4}" y="${cy - r + 11}" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">${ringDist}</text>
+                `;
+            });
+
+            // Center Client Beacon
+            svgContent += `
+                <circle cx="${cx}" cy="${cy}" r="14" fill="#6366f1" class="radar-ping" />
+                <circle cx="${cx}" cy="${cy}" r="7" fill="#6366f1" stroke="#ffffff" stroke-width="2" />
+            `;
+
+            // Plot Each Matching Provider Pin by Bearing & Distance
+            matches.forEach((p) => {
+                const normDist = Math.min(1, p.distanceKm / state.radiusKm);
+                const plotR = Math.max(24, normDist * maxR);
+                const rad = (p.bearing - 90) * (Math.PI / 180);
+                const px = cx + plotR * Math.cos(rad);
+                const py = cy + plotR * Math.sin(rad);
+
+                const isNearest = p.id === nearestId;
+                const isHighlighted = p.id === state.highlightedProviderId;
+                const pinColor = isNearest ? '#34d399' : '#fbbf24';
+
+                svgContent += `
+                    <g class="cursor-pointer transition-transform" onclick="highlightProvider('${p.id}', true)" onmouseenter="showRadarTooltip('${p.id}')">
+                        ${isHighlighted ? `<circle cx="${px}" cy="${py}" r="16" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="2 2" />` : ''}
+                        <line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="${isHighlighted ? '#818cf8' : 'transparent'}" stroke-width="1" stroke-dasharray="2 2" />
+                        <circle cx="${px}" cy="${py}" r="${isHighlighted ? 9 : 7}" fill="${pinColor}" stroke="#0f172a" stroke-width="2" />
+                        <text x="${px}" y="${py - 11}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-weight="600" font-family="Inter, sans-serif">
+                            ${p.name.split(' ')[0]}
+                        </text>
+                    </g>
+                `;
+            });
+
+            svg.innerHTML = svgContent;
+        }
+
+        function showRadarTooltip(providerId) {
+            const matches = getComputedProviders();
+            const p = matches.find(item => item.id === providerId);
+            const tooltip = document.getElementById('radar-tooltip');
+            if (!p) {
+                tooltip.classList.add('hidden');
+                return;
+            }
+            tooltip.classList.remove('hidden');
+            tooltip.innerHTML = `
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-xs text-white truncate">${p.name}</span>
+                            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 shrink-0">${p.postcode}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 mt-0.5">${p.category} · <strong class="text-emerald-400">${formatDistance(p.distanceKm)}</strong> (~${p.etaMins} min ETA)</p>
+                    </div>
+                    <button onclick="openBookingModal('${p.id}')" class="shrink-0 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition">
+                        Connect
+                    </button>
+                </div>
+            `;
+        }
+
+        function highlightProvider(providerId, scrollToCard = false) {
+            state.highlightedProviderId = providerId;
+            showRadarTooltip(providerId);
+            renderMarketplace();
+
+            if (scrollToCard) {
+                const card = document.getElementById(`provider-card-${providerId}`);
+                if (card) {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+        }
+
+        function renderProviderCards(matches, nearestId) {
+            const listEl = document.getElementById('providers-list');
+
+            if (matches.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                            <i data-lucide="map-pin-off" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="font-bold text-slate-900">No service providers within ${formatDistance(state.radiusKm)}</h3>
+                        <p class="text-sm text-slate-500 max-w-md mx-auto">
+                            No providers matched client postcode <span class="font-mono font-semibold text-slate-700">${state.clientPostcode}</span> under <strong>${state.selectedCategory}</strong>${state.keywordQuery ? ` matching "<strong>${state.keywordQuery}</strong>"` : ''}. Try expanding your search radius or clearing filters.
+                        </p>
+                        <div class="pt-2 flex flex-wrap justify-center gap-2">
+                            <button onclick="document.getElementById('radius-slider').value=100; updateRadius(100);" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 transition">
+                                Expand Radius to 100 km
+                            </button>
+                            <button onclick="clearKeywordSearch(); selectSector('All');" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition">
+                                Reset All Filters
+                            </button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = matches.map(p => {
+                const isNearest = p.id === nearestId;
+                const isHighlighted = p.id === state.highlightedProviderId;
+
+                return `
+                    <article id="provider-card-${p.id}" 
+                        onmouseenter="highlightProvider('${p.id}', false)"
+                        class="group bg-white rounded-2xl border transition-all p-5 ${
+                            isHighlighted 
+                            ? 'border-brand-500 ring-2 ring-brand-500/20 shadow-md' 
+                            : 'border-slate-200/90 hover:border-slate-300 shadow-xs hover:shadow-md'
+                        }">
+                        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                            
+                            <!-- Left Info -->
+                            <div class="space-y-2 flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    ${isNearest ? `
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <i data-lucide="award" class="w-3 h-3"></i>
+                                            Nearest Provider
+                                        </span>
+                                    ` : ''}
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">
+                                        ${p.category}
+                                    </span>
+                                    <span class="font-mono text-[11px] text-indigo-700 bg-indigo-50/80 px-2 py-0.5 rounded border border-indigo-200/70" title="NIPOST 11-Character Digital Postcode">
+                                        ${p.postcode}
+                                    </span>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-bold text-base text-slate-900 truncate">${p.name}</h3>
+                                    ${p.verified ? `<i data-lucide="badge-check" class="w-4 h-4 text-emerald-600 shrink-0" title="Verified NIPOST Digital Postcode Provider"></i>` : ''}
+                                </div>
+
+                                <p class="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+                                    <i data-lucide="map-pin" class="w-3 h-3 text-slate-400 shrink-0"></i>
+                                    <span class="truncate">${p.location.area}</span>
+                                </p>
+
+                                <p class="text-xs text-slate-600 leading-relaxed">${p.bio}</p>
+
+                                <!-- Skills / Machinery Tags -->
+                                <div class="flex flex-wrap gap-1.5 pt-1">
+                                    ${p.skills.map(skill => `
+                                        <span class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-50/70 text-emerald-800 font-medium border border-emerald-200/50">
+                                            ${skill}
+                                        </span>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <!-- Right Distance Metrics & CTA -->
+                            <div class="sm:text-right flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
+                                <div>
+                                    <div class="inline-flex items-center gap-1 font-mono font-bold text-sm ${isNearest ? 'text-emerald-600' : 'text-slate-900'}">
+                                        <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+                                        <span>${formatDistance(p.distanceKm)}</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-500 font-mono">~${p.etaMins} mins transit</div>
+                                </div>
+
+                                <div class="sm:my-1">
+                                    <div class="text-sm font-bold text-slate-900 font-mono">${formatNaira(p.rate)}<span class="text-xs font-sans font-normal text-slate-500">${p.unit}</span></div>
+                                    <div class="flex items-center sm:justify-end gap-1 text-xs text-amber-500 font-semibold">
+                                        <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>
+                                        <span class="text-slate-800">${p.rating.toFixed(1)}</span>
+                                        <span class="text-slate-400 font-normal">(${p.reviews})</span>
+                                    </div>
+                                </div>
+
+                                <button onclick="openBookingModal('${p.id}')" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-brand-600 text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5">
+                                    <span>Book / Connect</span>
+                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // -------------------------------------------------------------------------
+        // 8. LIVE SERVICE PROVIDER REGISTRATION
+        // -------------------------------------------------------------------------
+        function previewProviderPostcode(val) {
+            const preview = document.getElementById('prov-postcode-preview');
+            if (!val.trim()) {
+                preview.textContent = 'Format: State (2) · LGA (2) · District (3) · Area (2) · Building (2)';
+                return;
+            }
+            const res = resolvePostcode(val);
+            const seg = res.segments;
+            const statusBadge = seg.isValidFormat
+                ? `<span class="text-emerald-600 font-semibold">✓ Valid 11-Char NIPOST Code:</span>`
+                : `<span class="text-amber-600 font-semibold">Normalized to 11-Char Format:</span>`;
+            preview.innerHTML = `${statusBadge} <strong>${res.code}</strong> → ${res.area}`;
+        }
+
+        function handleProviderSubmit(e) {
+            e.preventDefault();
+            const name = document.getElementById('prov-name').value.trim();
+            const category = document.getElementById('prov-category').value;
+            const rawPostcode = document.getElementById('prov-postcode').value.trim();
+            const rate = Number(document.getElementById('prov-rate').value);
+            const unit = document.getElementById('prov-unit').value;
+            const skillsRaw = document.getElementById('prov-skills').value;
+            const bio = document.getElementById('prov-bio').value.trim();
+
+            const resolved = resolvePostcode(rawPostcode);
+            const skills = skillsRaw.split(',').map(s => s.trim()).filter(Boolean);
+
+            const newProvider = {
+                id: 'ng-' + Date.now(),
+                name,
+                category,
+                postcode: resolved.code,
+                rate,
+                unit,
+                rating: 5.0,
+                reviews: 1,
+                verified: true,
+                skills: skills.length ? skills : [category],
+                bio
+            };
+
+            providers.unshift(newProvider);
+
+            // Reset form
+            e.target.reset();
+            document.getElementById('prov-rate').value = 15000;
+            document.getElementById('prov-postcode-preview').textContent = 'Format: State (2) · LGA (2) · District (3) · Area (2) · Building (2)';
+
+            // Switch to Client view and center search on the newly registered digital postcode
+            document.getElementById('postcode-input').value = resolved.code;
+            clearKeywordSearch();
+            selectSector('All');
+            switchRole('client');
+            applyPostcodeSearch(false);
+            highlightProvider(newProvider.id, true);
+
+            showToast(`${name} is now live at ${resolved.code}!`, 'success');
+        }
+
+        // -------------------------------------------------------------------------
+        // 9. BOOKING MODAL & CONNECTIONS DRAWER
+        // -------------------------------------------------------------------------
+        function openBookingModal(providerId) {
+            const matches = getComputedProviders();
+            const p = matches.find(item => item.id === providerId) || providers.find(item => item.id === providerId);
+            if (!p) return;
+
+            const pLoc = resolvePostcode(p.postcode);
+            const distKm = p.distanceKm !== undefined
+                ? p.distanceKm
+                : calculateHaversineKm(state.clientLocation.lat, state.clientLocation.lng, pLoc.lat, pLoc.lng);
+
+            document.getElementById('modal-provider-id').value = p.id;
+            document.getElementById('modal-provider-name').textContent = p.name;
+            document.getElementById('modal-provider-initials').textContent = p.name.slice(0, 2).toUpperCase();
+            document.getElementById('modal-provider-distance').textContent = `${formatDistance(distKm)} away · ${p.category}`;
+            document.getElementById('modal-client-postcode').textContent = state.clientPostcode;
+            document.getElementById('modal-provider-postcode').textContent = pLoc.code;
+            document.getElementById('modal-rate-summary').textContent = `${formatNaira(p.rate)}${p.unit} · ~${estimateEtaMinutes(distKm)} mins ETA`;
+            document.getElementById('booking-message').value = '';
+
+            document.getElementById('booking-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeBookingModal() {
+            document.getElementById('booking-modal').classList.add('hidden');
+        }
+
+        function submitBookingRequest(e) {
+            e.preventDefault();
+            const providerId = document.getElementById('modal-provider-id').value;
+            const matches = getComputedProviders();
+            const p = matches.find(item => item.id === providerId) || providers.find(item => item.id === providerId);
+            if (!p) return;
+
+            const date = document.getElementById('booking-date').value;
+            const scope = document.getElementById('booking-scope').value.trim();
+            const urgency = document.getElementById('booking-urgency').value;
+            const message = document.getElementById('booking-message').value.trim();
+
+            const newReq = {
+                id: 'NL-' + Math.floor(1000 + Math.random() * 9000),
+                providerName: p.name,
+                category: p.category,
+                clientPostcode: state.clientPostcode,
+                providerPostcode: p.postcode,
+                distanceStr: formatDistance(p.distanceKm || 2.5),
+                date,
+                scope,
+                urgency,
+                message,
+                status: 'Request Sent · Awaiting Provider'
+            };
+
+            state.requests.unshift(newReq);
+            renderRequestsDrawer();
+            closeBookingModal();
+            toggleRequestsDrawer(true);
+            showToast(`Service request dispatched to ${p.name}`, 'success');
+        }
+
+        function toggleRequestsDrawer(open) {
+            const drawer = document.getElementById('requests-drawer');
+            if (open) {
+                renderRequestsDrawer();
+                drawer.classList.remove('hidden');
+            } else {
+                drawer.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function renderRequestsDrawer() {
+            document.getElementById('requests-badge').textContent = state.requests.length;
+            const list = document.getElementById('requests-list');
+
+            if (state.requests.length === 0) {
+                list.innerHTML = `<p class="text-sm text-slate-500 text-center py-10">No active client connection requests yet.</p>`;
+                return;
+            }
+
+            list.innerHTML = state.requests.map(req => `
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="font-mono text-[11px] font-bold text-slate-400">${req.id}</span>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                            ${req.status}
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-slate-900">${req.providerName}</h4>
+                        <p class="text-xs text-slate-500">${req.category} · ${req.distanceStr} away · ${req.date} (${req.scope})</p>
+                    </div>
+                    <div class="text-[11px] font-mono bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/70 text-slate-600 flex items-center justify-between">
+                        <span>${req.clientPostcode}</span>
+                        <span class="text-slate-400">→</span>
+                        <span class="text-brand-700 font-semibold">${req.providerPostcode}</span>
+                    </div>
+                    <p class="text-xs text-slate-700 bg-white p-2.5 rounded-lg border border-slate-200/70">"${req.message}"</p>
+                    <div class="text-[11px] text-slate-500 flex items-center gap-1">
+                        <i data-lucide="clock" class="w-3 h-3 text-amber-500"></i>
+                        <span>${req.urgency}</span>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // -------------------------------------------------------------------------
+        // 10. TOAST NOTIFICATIONS
+        // -------------------------------------------------------------------------
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'success'
+                ? 'bg-slate-900 text-white border-emerald-500/40'
+                : type === 'error'
+                ? 'bg-rose-950 text-white border-rose-500/40'
+                : 'bg-slate-900 text-white border-slate-700';
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-medium transition-all ${colors}`;
+            toast.innerHTML = `
+                <span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : type === 'error' ? 'bg-rose-400' : 'bg-brand-400'}"></span>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 200);
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
